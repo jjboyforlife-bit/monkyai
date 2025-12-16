@@ -1,0 +1,106 @@
+monkeydmaine/
+├─ public/
+│  ├─ index.html
+│  ├─ style.css
+│  └─ background.jpg  <-- you can add your own image here
+├─ server.js
+├─ package.json
+└─ .gitignore
+node_modules/
+.env
+{
+  "name": "monkeydmaine",
+  "version": "1.0.0",
+  "description": "MonkeyDmaine AI Network",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "body-parser": "^1.20.2",
+    "express": "^4.18.2",
+    "sqlite3": "^5.1.6"
+  }
+}
+const express = require('express');
+const bodyParser = require('body-parser');
+const sqlite3 = require('sqlite3').verbose();
+const path = require('path');
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Serve frontend
+app.use(express.static(path.join(__dirname, 'public')));
+app.use(bodyParser.json());
+
+// SQLite DB
+const db = new sqlite3.Database('./database.sqlite', err => {
+  if (err) console.error(err.message);
+  else console.log('Connected to SQLite database.');
+});
+
+// Create tables if they don't exist
+db.run(`CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT UNIQUE,
+  password TEXT
+)`);
+db.run(`CREATE TABLE IF NOT EXISTS prompts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT,
+  body TEXT,
+  user_id INTEGER,
+  FOREIGN KEY(user_id) REFERENCES users(id)
+)`);
+
+// ================== Routes ==================
+
+// Login / Sign-up
+app.post('/api/login', (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: 'Missing fields' });
+
+  db.get('SELECT * FROM users WHERE email = ? AND password = ?', [email, password], (err, row) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (row) res.json({ success: true, userId: row.id });
+    else {
+      db.run('INSERT INTO users (email, password) VALUES (?, ?)', [email, password], function(err2) {
+        if (err2) return res.status(500).json({ error: err2.message });
+        res.json({ success: true, userId: this.lastID });
+      });
+    }
+  });
+});
+
+// Add prompt
+app.post('/api/prompts', (req, res) => {
+  const { title, body, userId } = req.body;
+  if (!title || !body) return res.status(400).json({ error: 'Missing fields' });
+  db.run('INSERT INTO prompts (title, body, user_id) VALUES (?, ?, ?)', [title, body, userId || null], function(err) {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ id: this.lastID, title, body });
+  });
+});
+
+// Get prompts
+app.get('/api/prompts', (req, res) => {
+  db.all('SELECT * FROM prompts ORDER BY id DESC', [], (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(rows);
+  });
+});
+
+// Chat placeholder
+app.post('/api/chat', (req, res) => {
+  const { message } = req.body;
+  const reply = `MonkeyDmaine AI received: "${message}" — (AI core coming soon!)`;
+  res.json({ reply });
+});
+
+app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+git init
+git add .
+git commit -m "Initial commit – full MonkeyDmaine app"
+git branch -M main
+git remote add origin https://github.com/<YOUR_USERNAME>/monkeydmaine.git
+git push -u origin main
